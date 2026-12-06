@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Bat Path Studio — Dual Swing Hands &amp; Barrel Tracer</title>
+<style>
+  :root {
+    --bg: #090d14;
+    --panel: #121824;
+    --panel-2: #192132;
+    --border: #28334a;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --hands: #38bdf8;
+    --barrel: #facc15;
+    --accent: #facc15;
+    --green: #4ade80;
+    --purple: #c084fc;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.4;
+  }
+  .app {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .brand h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.02em; }
+  .brand span { font-size: 0.76rem; color: var(--muted); }
+  .header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  button, .file-label {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 11px;
+    font-size: 0.79rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover, .file-label:hover { border-color: #475569; background: #212b40; }
+  button.primary { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  button.primary:hover { background: #fde047; }
+  button.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  input[type="file"] { display: none; }
+
+  .segmented {
+    display: inline-flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .segmented button {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    padding: 6px 10px;
+    font-size: 0.77rem;
+  }
+  .segmented button.active {
+    background: var(--accent);
+    color: #0f172a;
+    box-shadow: none;
+  }
+
+  .status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 0.78rem;
+  }
+  .legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 5px;
+  }
+
+  .swings-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .swings-grid.compare {
+    grid-template-columns: 1fr 1fr;
+  }
+  @media (max-width: 820px) {
+    .swings-grid.compare {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .swing-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .swing-card.hidden { display: none; }
+  .card-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .card-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card-title input {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    width: 130px;
+  }
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .stage-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 11;
+    max-height: 54vh;
+    background: #04060a;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    user-select: none;
+  }
+  .stage-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .overlay-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 20;
+    pointer-events: auto;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .hud-pill {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 25;
+    background: rgba(9, 13, 20, 0.84);
+    backdrop-filter: blur(5px);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    display: flex;
+    gap: 10px;
+  }
+
+  .timeline-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .timeline-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+  }
+  .time-readout {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    min-width: 74px;
+    text-align: right;
+  }
+
+  .toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+  }
+  .tool-hands.active {
+    border-color: var(--hands);
+    box-shadow: 0 0 0 1px var(--hands) inset;
+    color: var(--hands);
+  }
+  .tool-barrel.active {
+    border-color: var(--barrel);
+    box-shadow: 0 0 0 1px var(--barrel) inset;
+    color: var(--barrel);
+  }
+
+  .sync-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sync-bar.visible { display: flex; }
+
+  .compare-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .compare-panel h2 {
+    margin: 0 0 8px 0;
+    font-size: 0.88rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    padding: 7px 6px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1>Bat Path Studio — Hands &amp; Barrel Tracer</h1>
+      <span>Frame-by-Frame Bat Plane, Stick-Figure Toggle &amp; Dual Swing Comparison</span>
+    </div>
+    <div class="header-controls">
+      <div class="segmented" aria-label="Layout Mode">
+        <button id="singleModeBtn" class="active" type="button">Single Swing</button>
+        <button id="compareModeBtn" type="button">Compare 2 Swings</button>
+      </div>
+      <div class="segmented" aria-label="Render View Mode">
+        <button id="viewVideoBtn" class="active" type="button">Video + Path</button>
+        <button id="viewStickBtn" type="button">Stick-Figure View</button>
+      </div>
+      <div class="segmented" aria-label="Frame Rate">
+        <button type="button" data-fps="30">30fps</button>
+        <button type="button" data-fps="60" class="active">60fps</button>
+        <button type="button" data-fps="120">120fps</button>
+        <button type="button" data-fps="240">240fps</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="status-bar">
+    <div id="statusText">Select Hands or Barrel, tap/drag on the frame to trace, then step +1f to build the swing path.</div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--hands);"></i>Hands Path</span>
+      <span><i class="dot" style="background:var(--barrel);"></i>Barrel Path</span>
+      <span><i class="dot" style="background:var(--green);"></i>Bat Shaft</span>
+    </div>
+  </div>
+
+  <div class="sync-bar" id="syncBar">
+    <div style="font-size:0.8rem;">
+      <strong>Dual Swing Sync:</strong> Step or play both swings together once aligned at Contact or First Move.
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+      <button type="button" data-sync-step="-5">Both -5f</button>
+      <button type="button" data-sync-step="-1">Both -1f</button>
+      <button id="syncPlayBtn" class="primary" type="button">Play Both</button>
+      <button type="button" data-sync-step="1">Both +1f</button>
+      <button type="button" data-sync-step="5">Both +5f</button>
+      <button id="ghostOverlayToggle" type="button">Overlay Swing A onto B: OFF</button>
+    </div>
+  </div>
+
+  <div class="swings-grid" id="swingsGrid">
+    <!-- SWING A -->
+    <section class="swing-card" id="card-A">
+      <div class="card-top">
+        <div class="card-title">
+          <span class="dot" style="background:var(--hands);"></span>
+          <input id="label-A" type="text" value="Swing A" aria-label="Swing A Name" />
+        </div>
+        <div class="card-actions">
+          <label class="file-label" for="file-A">Load Video / GIF</label>
+          <input id="file-A" type="file" accept="video/*,image/gif,.mp4,.mov,.webm,.gif" />
+          <button type="button" data-demo="A">Demo A</button>
+          <div class="segmented">
+            <button type="button" data-hand="A,RHH" class="active">RHH</button>
+            <button type="button" data-hand="A,LHH">LHH</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage-wrap">
+        <video id="video-A" class="stage-layer" playsinline webkit-playsinline muted preload="auto"></video>
+        <canvas id="gif-A" class="stage-layer" style="display:none;"></canvas>
+        <canvas id="demo-A" class="stage-layer" style="display:none;"></canvas>
+        <canvas id="overlay-A" class="overlay-canvas"></canvas>
+        <div class="hud-pill">
+          <span>Points: <strong id="hudPts-A">0</strong></span>
+          <span>Bat Angle: <strong id="hudAng-A">--</strong></span>
+          <span>Attack: <strong id="hudAtk-A">--</strong></span>
+        </div>
+      </div>
+
+      <div class="timeline-row">
+        <button id="play-A" type="button">Play</button>
+        <input id="scrub-A" type="range" min="0" max="100" step="0.01" value="0" />
+        <span class="time-readout" id="time-A">0.00s</span>
+      </div>
+
+      <div class="toolbar-row">
+        <button type="button" data-step="A,-5">-5f</button>
+        <button type="button" data-step="A,-1">-1f</button>
+        <button type="button" data-step="A,1">+1f</button>
+        <button type="button" data-step="A,5">+5f</button>
+        <button id="toolHands-A" class="tool-hands active" type="button">1. Hands</button>
+        <button id="toolBarrel-A" class="tool-barrel" type="button">2. Barrel Tip</button>
+        <button type="button" data-del-frame="A" style="margin-left:auto;">Undo Frame</button>
+        <button type="button" data-clear="A">Clear</button>
+      </div>
+    </section>
+
+    <!-- SWING B -->
+    <section class="swing-card hidden" id="card-B">
+      <div class="card-top">
+        <div class="card-title">
+          <span class="dot" style="background:var(--purple);"></span>
+          <input id="label-B" type="text" value="Swing B" aria-label="Swing B Name" />
+        </div>
+        <div class="card-actions">
+          <label class="file-label" for="file-B">Load Video / GIF</label>
+          <input id="file-B" type="file" accept="video/*,image/gif,.mp4,.mov,.webm,.gif" />
+          <button type="button" data-demo="B">Demo B</button>
+          <div class="segmented">
+            <button type="button" data-hand="B,RHH" class="active">RHH</button>
+            <button type="button" data-hand="B,LHH">LHH</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage-wrap">
+        <video id="video-B" class="stage-layer" playsinline webkit-playsinline muted preload="auto"></video>
+        <canvas id="gif-B" class="stage-layer" style="display:none;"></canvas>
+        <canvas id="demo-B" class="stage-layer" style="display:none;"></canvas>
+        <canvas id="overlay-B" class="overlay-canvas"></canvas>
+        <div class="hud-pill">
+          <span>Points: <strong id="hudPts-B">0</strong></span>
+          <span>Bat Angle: <strong id="hudAng-B">--</strong></span>
+          <span>Attack: <strong id="hudAtk-B">--</strong></span>
+        </div>
+      </div>
+
+      <div class="timeline-row">
+        <button id="play-B" type="button">Play</button>
+        <input id="scrub-B" type="range" min="0" max="100" step="0.01" value="0" />
+        <span class="time-readout" id="time-B">0.00s</span>
+      </div>
+
+      <div class="toolbar-row">
+        <button type="button" data-step="B,-5">-5f</button>
+        <button type="button" data-step="B,-1">-1f</button>
+        <button type="button" data-step="B,1">+1f</button>
+        <button type="button" data-step="B,5">+5f</button>
+        <button id="toolHands-B" class="tool-hands active" type="button">1. Hands</button>
+        <button id="toolBarrel-B" class="tool-barrel" type="button">2. Barrel Tip</button>
+        <button type="button" data-del-frame="B" style="margin-left:auto;">Undo Frame</button>
+        <button type="button" data-clear="B">Clear</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="compare-panel">
+    <h2>Bat Path &amp; Plane Comparison</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th id="th-A">Swing A</th>
+          <th id="th-B">Swing B</th>
+          <th>Difference (B &minus; A)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Traced Frames</td>
+          <td id="cmpFrames-A">0</td>
+          <td id="cmpFrames-B">0</td>
+          <td id="cmpFrames-D">--</td>
+        </tr>
+        <tr>
+          <td>Current Bat Shaft Angle (from Horiz.)</td>
+          <td id="cmpShaft-A">--</td>
+          <td id="cmpShaft-B">--</td>
+          <td id="cmpShaft-D">--</td>
+        </tr>
+        <tr>
+          <td>Barrel Attack Angle (Last 2 Frames)</td>
+          <td id="cmpAttack-A">--</td>
+          <td id="cmpAttack-B">--</td>
+          <td id="cmpAttack-D">--</td>
+        </tr>
+        <tr>
+          <td>Hand-to-Barrel Arc Ratio</td>
+          <td id="cmpRatio-A">--</td>
+          <td id="cmpRatio-B">--</td>
+          <td id="cmpRatio-D">--</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const appState = {
+  compareMode: false,
+  stickMode: false,
+  ghostAonB: false,
+  fps: 60,
+  swings: {
+    A: createSwingState("A", true),
+    B: createSwingState("B", false)
+  }
+};
+
+function createSwingState(id, steepDemo) {
+  return {
+    id,
+    mode: "demo", // "video" | "gif" | "demo"
+    isRHH: true,
+    steepDemo,
+    duration: 1.2,
+    currentTime: 0.2,
+    gifFrames: [],
+    gifIndex: 0,
+    activeTool: "hands", // "hands" | "barrel"
+    // traces keyed by rounded frame/time key -> { t, hands: {x,y}, barrel: {x,y} }
+    traces: {},
+    dragging: null, // { key, part: "hands"|"barrel" }
+    pointer: null
+  };
+}
+
+function setStatus(msg) {
+  document.getElementById("statusText").textContent = msg;
+}
+
+// Layout & View Toggles
+document.getElementById("singleModeBtn").addEventListener("click", () => {
+  appState.compareMode = false;
+  document.getElementById("singleModeBtn").classList.add("active");
+  document.getElementById("compareModeBtn").classList.remove("active");
+  document.getElementById("swingsGrid").classList.remove("compare");
+  document.getElementById("card-B").classList.add("hidden");
+  document.getElementById("syncBar").classList.remove("visible");
+  resizeAllCanvases();
+});
+
+document.getElementById("compareModeBtn").addEventListener("click", () => {
+  appState.compareMode = true;
+  document.getElementById("compareModeBtn").classList.add("active");
+  document.getElementById("singleModeBtn").classList.remove("active");
+  document.getElementById("swingsGrid").classList.add("compare");
+  document.getElementById("card-B").classList.remove("hidden");
+  document.getElementById("syncBar").classList.add("visible");
+  resizeAllCanvases();
+});
+
+document.getElementById("viewVideoBtn").addEventListener("click", () => {
+  appState.stickMode = false;
+  document.getElementById("viewVideoBtn").classList.add("active");
+  document.getElementById("viewStickBtn").classList.remove("active");
+  renderAll();
+});
+
+document.getElementById("viewStickBtn").addEventListener("click", () => {
+  appState.stickMode = true;
+  document.getElementById("viewStickBtn").classList.add("active");
+  document.getElementById("viewVideoBtn").classList.remove("active");
+  renderAll();
+});
+
+document.getElementById("ghostOverlayToggle").addEventListener("click", (e) => {
+  appState.ghostAonB = !appState.ghostAonB;
+  e.target.textContent = `Overlay Swing A onto B: ${appState.ghostAonB ? "ON" : "OFF"}`;
+  e.target.classList.toggle("active", appState.ghostAonB);
+  renderSwing("B");
+});
+
+document.querySelectorAll("[data-fps]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-fps]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    appState.fps = parseInt(btn.dataset.fps, 10);
+  });
+});
+
+["A", "B"].forEach((id) => {
+  document.getElementById(`label-${id}`).addEventListener("input", (e) => {
+    document.getElementById(`th-${id}`).textContent = e.target.value || `Swing ${id}`;
+  });
+});
+
+// Sync Controls
+document.querySelectorAll("[data-sync-step]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const delta = parseInt(btn.dataset.syncStep, 10);
+    stepSwing("A", delta);
+    stepSwing("B", delta);
+  });
+});
+
+document.getElementById("syncPlayBtn").addEventListener("click", () => {
+  togglePlay("A");
+  togglePlay("B");
+});
+
+// Demo Swing Renderer (Articulated Stick Batter + Bat)
+function drawDemoFrame(id, tNorm) {
+  const s = appState.swings[id];
+  const c = document.getElementById(`demo-${id}`);
+  c.width = 960;
+  c.height = 660;
+  const d = c.getContext("2d");
+
+  d.fillStyle = "#0b101b";
+  d.fillRect(0, 0, 960, 660);
+
+  // Subtle grid & ground
+  d.strokeStyle = "#1e293b";
+  d.lineWidth = 1;
+  for (let gx = 80; gx < 960; gx += 80) {
+    d.beginPath();
+    d.moveTo(gx, 0);
+    d.lineTo(gx, 660);
+    d.stroke();
+  }
+  for (let gy = 80; gy < 660; gy += 80) {
+    d.beginPath();
+    d.moveTo(0, gy);
+    d.lineTo(960, gy);
+    d.stroke();
+  }
+
+  d.strokeStyle = "#334155";
+  d.lineWidth = 3;
+  d.beginPath();
+  d.moveTo(120, 560);
+  d.lineTo(840, 560);
+  d.stroke();
+
+  const dir = s.isRHH ? 1 : -1;
+  const cx = 470;
+  const p = Math.max(0, Math.min(1, tNorm));
+
+  const hipX = cx + (p * 42 - 12) * dir;
+  const hipY = 390;
+  const spineTilt = (-0.18 * p) * dir;
+  const shX = hipX + Math.sin(spineTilt) * 110;
+  const shY = hipY - Math.cos(spineTilt) * 110;
+  const headX = shX + Math.sin(spineTilt) * 42;
+  const headY = shY - Math.cos(spineTilt) * 42;
+
+  // Legs
+  d.strokeStyle = "#64748b";
+  d.lineWidth = 10;
+  d.lineCap = "round";
+  d.beginPath();
+  d.moveTo(hipX - 12 * dir, hipY);
+  d.lineTo(cx - 48 * dir, 558);
+  d.moveTo(hipX + 12 * dir, hipY);
+  d.lineTo(cx + (55 + p * 35) * dir, 558);
+  d.stroke();
+
+  // Torso
+  d.strokeStyle = "#94a3b8";
+  d.lineWidth = 14;
+  d.beginPath();
+  d.moveTo(hipX, hipY);
+  d.lineTo(shX, shY);
+  d.stroke();
+
+  // Head
+  d.fillStyle = "#cbd5e1";
+  d.beginPath();
+  d.arc(headX, headY, 20, 0, Math.PI * 2);
+  d.fill();
+
+  // Hands & Bat kinematic curve (Swing A = flatter/on-plane, Swing B = steeper drop)
+  const swingArc = Math.sin(p * Math.PI);
+  const handsX = shX + (-28 + p * 96) * dir;
+  const handsY = shY + 18 + (s.steepDemo ? swingArc * 36 : swingArc * 16);
+
+  const batAngle = s.steepDemo
+    ? 1.25 - p * 1.55 // steeper barrel dump
+    : 1.05 - p * 1.15; // flatter barrel turn
+  const batLen = 145;
+  const barrelX = handsX - Math.cos(batAngle) * batLen * dir;
+  const barrelY = handsY - Math.sin(batAngle) * batLen;
+
+  // Arms
+  d.strokeStyle = "#cbd5e1";
+  d.lineWidth = 8;
+  d.beginPath();
+  d.moveTo(shX, shY + 6);
+  d.lineTo(handsX, handsY);
+  d.stroke();
+
+  // Bat
+  d.strokeStyle = "#d97706";
+  d.lineWidth = 9;
+  d.beginPath();
+  d.moveTo(handsX, handsY);
+  d.lineTo(barrelX, barrelY);
+  d.stroke();
+}
+
+function setLayerVisibility(id, mode) {
+  const s = appState.swings[id];
+  s.mode = mode;
+  document.getElementById(`video-${id}`).style.display = mode === "video" ? "block" : "none";
+  document.getElementById(`gif-${id}`).style.display = mode === "gif" ? "block" : "none";
+  document.getElementById(`demo-${id}`).style.display = mode === "demo" ? "block" : "none";
+}
+
+function loadDemo(id, populateSampleTrace = true) {
+  const s = appState.swings[id];
+  setLayerVisibility(id, "demo");
+  s.duration = 1.0;
+  s.traces = {};
+  const scrub = document.getElementById(`scrub-${id}`);
+  scrub.min = 0;
+  scrub.max = 1.0;
+  scrub.step = 0.02;
+
+  if (populateSampleTrace) {
+    const dir = s.isRHH ? 1 : -1;
+    for (let i = 0; i <= 10; i++) {
+      const p = i / 10;
+      const t = +(p * 1.0).toFixed(2);
+      const cx = 470;
+      const hipX = cx + (p * 42 - 12) * dir;
+      const hipY = 390;
+      const spineTilt = (-0.18 * p) * dir;
+      const shX = hipX + Math.sin(spineTilt) * 110;
+      const shY = hipY - Math.cos(spineTilt) * 110;
+      const swingArc = Math.sin(p * Math.PI);
+      const handsX = shX + (-28 + p * 96) * dir;
+      const handsY = shY + 18 + (s.steepDemo ? swingArc * 36 : swingArc * 16);
+      const batAngle = s.steepDemo ? 1.25 - p * 1.55 : 1.05 - p * 1.15;
+      const barrelX = handsX - Math.cos(batAngle) * 145 * dir;
+      const barrelY = handsY - Math.sin(batAngle) * 145;
+      s.traces[t.toFixed(3)] = {
+        t,
+        hands: { x: handsX / 960, y: handsY / 660 },
+        barrel: { x: barrelX / 960, y: barrelY / 660 }
+      };
+    }
+  }
+  seekSwing(id, 0.7);
+  updateComparisonTable();
+}
+
+// GIF Decoder
+async function decodeGifFrames(arrayBuffer) {
+  if ("ImageDecoder" in window) {
+    try {
+      const decoder = new ImageDecoder({ data: arrayBuffer, type: "image/gif" });
+      await decoder.tracks.ready;
+      const count = decoder.tracks.selectedTrack.frameCount;
+      const frames = [];
+      for (let i = 0; i < count; i++) {
+        const res = await decoder.decode({ frameIndex: i });
+        const c = document.createElement("canvas");
+        c.width = res.image.displayWidth;
+        c.height = res.image.displayHeight;
+        c.getContext("2d").drawImage(res.image, 0, 0);
+        res.image.close();
+        frames.push(c);
+      }
+      if (frames.length > 0) return frames;
+    } catch (_) {}
+  }
+
+  const bytes = new Uint8Array(arrayBuffer);
+  let pos = 6;
+  const width = bytes[pos] | (bytes[pos + 1] << 8);
+  const height = bytes[pos + 2] | (bytes[pos + 3] << 8);
+  const packed = bytes[pos + 4];
+  pos += 7;
+
+  function readColorTable(size) {
+    const table = [];
+    for (let i = 0; i < size; i++) {
+      table.push([bytes[pos], bytes[pos + 1], bytes[pos + 2]]);
+      pos += 3;
+    }
+    return table;
+  }
+
+  const gct = packed & 0x80 ? readColorTable(1 << ((packed & 0x07) + 1)) : null;
+  const compCanvas = document.createElement("canvas");
+  compCanvas.width = width;
+  compCanvas.height = height;
+  const compCtx = compCanvas.getContext("2d");
+
+  const frames = [];
+  let transparentIdx = -1;
+  let disposal = 0;
+
+  while (pos < bytes.length) {
+    const block = bytes[pos++];
+    if (block === 0x3b) break;
+    if (block === 0x21) {
+      const label = bytes[pos++];
+      if (label === 0xf9) {
+        pos++;
+        const gcePacked = bytes[pos];
+        disposal = (gcePacked >> 2) & 0x07;
+        transparentIdx = gcePacked & 0x01 ? bytes[pos + 3] : -1;
+        pos += 4;
+      }
+      while (bytes[pos] !== 0 && pos < bytes.length) pos += bytes[pos] + 1;
+      pos++;
+    } else if (block === 0x2c) {
+      const left = bytes[pos] | (bytes[pos + 1] << 8);
+      const top = bytes[pos + 2] | (bytes[pos + 3] << 8);
+      const w = bytes[pos + 4] | (bytes[pos + 5] << 8);
+      const h = bytes[pos + 6] | (bytes[pos + 7] << 8);
+      const imgPacked = bytes[pos + 8];
+      pos += 9;
+      const lct = imgPacked & 0x80 ? readColorTable(1 << ((imgPacked & 0x07) + 1)) : gct;
+      const minCodeSize = bytes[pos++];
+      const subBlocks = [];
+      while (bytes[pos] !== 0 && pos < bytes.length) {
+        const len = bytes[pos++];
+        for (let i = 0; i < len; i++) subBlocks.push(bytes[pos++]);
+      }
+      pos++;
+
+      const prevBackup = disposal === 3 ? compCtx.getImageData(0, 0, width, height) : null;
+      const indices = lzwDecode(minCodeSize, subBlocks, w * h);
+      const imgData = compCtx.getImageData(left, top, w, h);
+      for (let i = 0; i < indices.length; i++) {
+        const idx = indices[i];
+        if (idx === transparentIdx || !lct[idx]) continue;
+        const p4 = i * 4;
+        imgData.data[p4] = lct[idx][0];
+        imgData.data[p4 + 1] = lct[idx][1];
+        imgData.data[p4 + 2] = lct[idx][2];
+        imgData.data[p4 + 3] = 255;
+      }
+      compCtx.putImageData(imgData, left, top);
+
+      const snap = document.createElement("canvas");
+      snap.width = width;
+      snap.height = height;
+      snap.getContext("2d").drawImage(compCanvas, 0, 0);
+      frames.push(snap);
+
+      if (disposal === 2) compCtx.clearRect(left, top, w, h);
+      else if (disposal === 3 && prevBackup) compCtx.putImageData(prevBackup, 0, 0);
+      disposal = 0;
+      transparentIdx = -1;
+    }
+  }
+  return frames;
+}
+
+function lzwDecode(minCodeSize, data, pixelCount) {
+  const clearCode = 1 << minCodeSize;
+  const eoiCode = clearCode + 1;
+  let codeSize = minCodeSize + 1;
+  let dict = [];
+  const resetDict = () => {
+    dict = [];
+    for (let i = 0; i < clearCode; i++) dict[i] = [i];
+    dict[clearCode] = [];
+    dict[eoiCode] = [];
+    codeSize = minCodeSize + 1;
+  };
+  resetDict();
+
+  let bitBuf = 0;
+  let bitCount = 0;
+  let bytePos = 0;
+  const nextCode = () => {
+    while (bitCount < codeSize && bytePos < data.length) {
+      bitBuf |= data[bytePos++] << bitCount;
+      bitCount += 8;
+    }
+    if (bitCount < codeSize) return eoiCode;
+    const code = bitBuf & ((1 << codeSize) - 1);
+    bitBuf >>= codeSize;
+    bitCount -= codeSize;
+    return code;
+  };
+
+  const out = [];
+  let prev = null;
+  while (out.length < pixelCount) {
+    const code = nextCode();
+    if (code === clearCode) {
+      resetDict();
+      prev = null;
+      continue;
+    }
+    if (code === eoiCode) break;
+    let entry;
+    if (dict[code]) entry = dict[code];
+    else if (code === dict.length && prev) entry = prev.concat(prev[0]);
+    else break;
+    for (let i = 0; i < entry.length && out.length < pixelCount; i++) out.push(entry[i]);
+    if (prev && dict.length < 4096) {
+      dict.push(prev.concat(entry[0]));
+      if (dict.length === (1 << codeSize) && codeSize < 12) codeSize++;
+    }
+    prev = entry;
+  }
+  return out;
+}
+
+// Per-Swing Media Upload, Playback, Stepping & Tracing
+["A", "B"].forEach((id) => {
+  const fileInput = document.getElementById(`file-${id}`);
+  const videoEl = document.getElementById(`video-${id}`);
+  const scrub = document.getElementById(`scrub-${id}`);
+  const overlay = document.getElementById(`overlay-${id}`);
+
+  fileInput.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const s = appState.swings[id];
+    s.traces = {};
+
+    if (file.type === "image/gif" || file.name.toLowerCase().endsWith(".gif")) {
+      setStatus(`Decoding GIF for Swing ${id}...`);
+      const buf = await file.arrayBuffer();
+      const frames = await decodeGifFrames(buf);
+      if (!frames.length) {
+        setStatus("Could not decode GIF frames.");
+        return;
+      }
+      s.gifFrames = frames;
+      setLayerVisibility(id, "gif");
+      const gc = document.getElementById(`gif-${id}`);
+      gc.width = frames[0].width;
+      gc.height = frames[0].height;
+      scrub.min = 0;
+      scrub.max = Math.max(0, frames.length - 1);
+      scrub.step = 1;
+      seekSwing(id, 0);
+      setStatus(`Swing ${id} GIF loaded (${frames.length} frames). Tap Hands & Barrel, then +1f.`);
+    } else {
+      setLayerVisibility(id, "video");
+      videoEl.src = URL.createObjectURL(file);
+      videoEl.load();
+      videoEl.onloadedmetadata = () => {
+        s.duration = videoEl.duration || 2.0;
+        scrub.min = 0;
+        scrub.max = s.duration;
+        scrub.step = 0.005;
+        seekSwing(id, 0);
+        setStatus(`Swing ${id} video loaded (${s.duration.toFixed(2)}s). Tap Hands & Barrel, then +1f.`);
+      };
+    }
+    updateComparisonTable();
+  });
+
+  videoEl.addEventListener("seeked", () => renderSwing(id));
+  videoEl.addEventListener("timeupdate", () => {
+    if (!videoEl.paused) {
+      const s = appState.swings[id];
+      s.currentTime = videoEl.currentTime;
+      scrub.value = s.currentTime;
+      document.getElementById(`time-${id}`).textContent = `${s.currentTime.toFixed(2)}s`;
+      renderSwing(id);
+    }
+  });
+
+  scrub.addEventListener("input", () => {
+    seekSwing(id, parseFloat(scrub.value));
+  });
+
+  document.getElementById(`play-${id}`).addEventListener("click", () => togglePlay(id));
+
+  document.getElementById(`toolHands-${id}`).addEventListener("click", () => setActiveTool(id, "hands"));
+  document.getElementById(`toolBarrel-${id}`).addEventListener("click", () => setActiveTool(id, "barrel"));
+
+  // Canvas Touch & Mouse Events
+  overlay.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    if (e.touches[0]) handleCanvasStart(id, e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: false });
+
+  overlay.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    if (e.touches[0]) handleCanvasMove(id, e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: false });
+
+  overlay.addEventListener("touchend", (e) => {
+    e.preventDefault();
+    handleCanvasEnd(id);
+  }, { passive: false });
+
+  overlay.addEventListener("mousedown", (e) => handleCanvasStart(id, e.clientX, e.clientY));
+  window.addEventListener("mousemove", (e) => handleCanvasMove(id, e.clientX, e.clientY));
+  window.addEventListener("mouseup", () => handleCanvasEnd(id));
+});
+
+document.querySelectorAll("[data-demo]").forEach((btn) => {
+  btn.addEventListener("click", () => loadDemo(btn.dataset.demo, true));
+});
+
+document.querySelectorAll("[data-hand]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const [id, hand] = btn.dataset.hand.split(",");
+    const s = appState.swings[id];
+    s.isRHH = hand === "RHH";
+    btn.parentElement.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    if (s.mode === "demo") {
+      loadDemo(id, true);
+    } else {
+      renderSwing(id);
+      updateComparisonTable();
+    }
+  });
+});
+
+document.querySelectorAll("[data-step]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const [id, deltaStr] = btn.dataset.step.split(",");
+    stepSwing(id, parseInt(deltaStr, 10));
+  });
+});
+
+document.querySelectorAll("[data-del-frame]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const id = btn.dataset.delFrame;
+    const s = appState.swings[id];
+    const key = getCurrentFrameKey(id);
+    if (s.traces[key]) {
+      delete s.traces[key];
+      renderSwing(id);
+      updateComparisonTable();
+    }
+  });
+});
+
+document.querySelectorAll("[data-clear]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const id = btn.dataset.clear;
+    appState.swings[id].traces = {};
+    setActiveTool(id, "hands");
+    renderSwing(id);
+    updateComparisonTable();
+  });
+});
+
+function setActiveTool(id, tool) {
+  appState.swings[id].activeTool = tool;
+  document.getElementById(`toolHands-${id}`).classList.toggle("active", tool === "hands");
+  document.getElementById(`toolBarrel-${id}`).classList.toggle("active", tool === "barrel");
+}
+
+function togglePlay(id) {
+  const s = appState.swings[id];
+  const btn = document.getElementById(`play-${id}`);
+  if (s.mode === "video") {
+    const v = document.getElementById(`video-${id}`);
+    if (v.paused) {
+      v.play();
+      btn.textContent = "Pause";
+    } else {
+      v.pause();
+      btn.textContent = "Play";
+    }
+  } else if (s.mode === "gif" && s.gifFrames.length) {
+    seekSwing(id, (s.gifIndex + 1) % s.gifFrames.length);
+  } else if (s.mode === "demo") {
+    seekSwing(id, s.currentTime >= 1.0 ? 0 : +(s.currentTime + 0.1).toFixed(2));
+  }
+}
+
+function stepSwing(id, delta) {
+  const s = appState.swings[id];
+  if (s.mode === "gif") {
+    seekSwing(id, s.gifIndex + delta);
+  } else {
+    const v = document.getElementById(`video-${id}`);
+    if (s.mode === "video") {
+      v.pause();
+      document.getElementById(`play-${id}`).textContent = "Play";
+    }
+    seekSwing(id, s.currentTime + delta / appState.fps);
+  }
+}
+
+function seekSwing(id, val) {
+  const s = appState.swings[id];
+  const scrub = document.getElementById(`scrub-${id}`);
+  const readout = document.getElementById(`time-${id}`);
+
+  if (s.mode === "gif") {
+    const idx = Math.max(0, Math.min(s.gifFrames.length - 1, Math.round(val)));
+    s.gifIndex = idx;
+    scrub.value = idx;
+    readout.textContent = `F ${idx + 1}/${s.gifFrames.length}`;
+    const gc = document.getElementById(`gif-${id}`);
+    const gctx = gc.getContext("2d");
+    gctx.clearRect(0, 0, gc.width, gc.height);
+    if (s.gifFrames[idx]) gctx.drawImage(s.gifFrames[idx], 0, 0);
+  } else {
+    const sec = Math.max(0, Math.min(s.duration, val));
+    s.currentTime = sec;
+    scrub.value = sec;
+    readout.textContent = `${sec.toFixed(2)}s`;
+    if (s.mode === "video") {
+      document.getElementById(`video-${id}`).currentTime = sec;
+    } else {
+      drawDemoFrame(id, sec / Math.max(s.duration, 0.01));
+    }
+  }
+  renderSwing(id);
+  updateComparisonTable();
+}
+
+function getCurrentFrameKey(id) {
+  const s = appState.swings[id];
+  if (s.mode === "gif") return `f_${s.gifIndex}`;
+  return s.currentTime.toFixed(3);
+}
+
+function getCurrentFramePos(id) {
+  const s = appState.swings[id];
+  return s.mode === "gif" ? s.gifIndex : s.currentTime;
+}
+
+// Hit Testing & Interactive Tracing
+function getNormPos(id, clientX, clientY) {
+  const overlay = document.getElementById(`overlay-${id}`);
+  const rect = overlay.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
+    y: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height)),
+    pxX: clientX - rect.left,
+    pxY: clientY - rect.top
+  };
+}
+
+function handleCanvasStart(id, clientX, clientY) {
+  const s = appState.swings[id];
+  const overlay = document.getElementById(`overlay-${id}`);
+  const rect = overlay.getBoundingClientRect();
+  const pos = getNormPos(id, clientX, clientY);
+  s.pointer = pos;
+
+  const key = getCurrentFrameKey(id);
+  const entry = s.traces[key];
+  const hitR = 22;
+
+  if (entry) {
+    if (entry.hands && Math.hypot(entry.hands.x * rect.width - pos.pxX, entry.hands.y * rect.height - pos.pxY) <= hitR) {
+      s.dragging = { key, part: "hands" };
+      setActiveTool(id, "hands");
+      renderSwing(id);
+      return;
+    }
+    if (entry.barrel && Math.hypot(entry.barrel.x * rect.width - pos.pxX, entry.barrel.y * rect.height - pos.pxY) <= hitR) {
+      s.dragging = { key, part: "barrel" };
+      setActiveTool(id, "barrel");
+      renderSwing(id);
+      return;
+    }
+  }
+
+  // Place new point for active tool on current frame
+  if (!s.traces[key]) {
+    s.traces[key] = { t: getCurrentFramePos(id), hands: null, barrel: null };
+  }
+  s.traces[key][s.activeTool] = { x: pos.x, y: pos.y };
+  s.dragging = { key, part: s.activeTool };
+
+  // Auto-toggle Hands <-> Barrel so 2 taps complete a frame
+  if (s.activeTool === "hands" && !s.traces[key].barrel) {
+    setActiveTool(id, "barrel");
+  } else if (s.activeTool === "barrel") {
+    setActiveTool(id, "hands");
+  }
+
+  renderSwing(id);
+  updateComparisonTable();
+}
+
+function handleCanvasMove(id, clientX, clientY) {
+  const s = appState.swings[id];
+  if (!s.dragging) return;
+  const pos = getNormPos(id, clientX, clientY);
+  s.pointer = pos;
+  const entry = s.traces[s.dragging.key];
+  if (entry) {
+    entry[s.dragging.part] = { x: pos.x, y: pos.y };
+  }
+  renderSwing(id);
+  updateComparisonTable();
+}
+
+function handleCanvasEnd(id) {
+  const s = appState.swings[id];
+  if (!s.dragging) return;
+  s.dragging = null;
+  s.pointer = null;
+  renderSwing(id);
+}
+
+// Sorted Trace Points Helper
+function getSortedTraces(id) {
+  return Object.values(appState.swings[id].traces).sort((a, b) => a.t - b.t);
+}
+
+// Metrics & Comparison Math
+function computeSwingMetrics(id) {
+  const s = appState.swings[id];
+  const list = getSortedTraces(id);
+  const dir = s.isRHH ? 1 : -1;
+  const curKey = getCurrentFrameKey(id);
+  const curEntry = s.traces[curKey] || list[list.length - 1] || null;
+
+  let shaftAngle = null;
+  if (curEntry && curEntry.hands && curEntry.barrel) {
+    const dx = (curEntry.barrel.x - curEntry.hands.x) * dir;
+    const dy = curEntry.hands.y - curEntry.barrel.y; // + up
+    shaftAngle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  }
+
+  // Barrel attack angle from last 2 barrel points up to current frame
+  const barrelPts = list.filter((item) => item.barrel);
+  let attackAngle = null;
+  if (barrelPts.length >= 2) {
+    const p1 = barrelPts[barrelPts.length - 2].barrel;
+    const p2 = barrelPts[barrelPts.length - 1].barrel;
+    const dx = (p2.x - p1.x) * dir;
+    const dy = p1.y - p2.y; // + upward path
+    attackAngle = (Math.atan2(dy, Math.abs(dx) < 1e-4 ? 1e-4 : dx) * 180) / Math.PI;
+  }
+
+  // Arc length ratio (Barrel path length / Hands path length)
+  const handPts = list.filter((item) => item.hands);
+  let handDist = 0;
+  let barrelDist = 0;
+  for (let i = 1; i < handPts.length; i++) {
+    handDist += Math.hypot(handPts[i].hands.x - handPts[i - 1].hands.x, handPts[i].hands.y - handPts[i - 1].hands.y);
+  }
+  for (let i = 1; i < barrelPts.length; i++) {
+    barrelDist += Math.hypot(barrelPts[i].barrel.x - barrelPts[i - 1].barrel.x, barrelPts[i].barrel.y - barrelPts[i - 1].barrel.y);
+  }
+  const ratio = handDist > 0.005 && barrelDist > 0 ? barrelDist / handDist : null;
+
+  return { count: list.length, shaftAngle, attackAngle, ratio };
+}
+
+function updateComparisonTable() {
+  const mA = computeSwingMetrics("A");
+  const mB = computeSwingMetrics("B");
+
+  document.getElementById("hudPts-A").textContent = mA.count;
+  document.getElementById("hudAng-A").textContent = mA.shaftAngle !== null ? `${mA.shaftAngle.toFixed(1)}°` : "--";
+  document.getElementById("hudAtk-A").textContent = mA.attackAngle !== null ? `${mA.attackAngle >= 0 ? "+" : ""}${mA.attackAngle.toFixed(1)}°` : "--";
+
+  document.getElementById("hudPts-B").textContent = mB.count;
+  document.getElementById("hudAng-B").textContent = mB.shaftAngle !== null ? `${mB.shaftAngle.toFixed(1)}°` : "--";
+  document.getElementById("hudAtk-B").textContent = mB.attackAngle !== null ? `${mB.attackAngle >= 0 ? "+" : ""}${mB.attackAngle.toFixed(1)}°` : "--";
+
+  document.getElementById("cmpFrames-A").textContent = mA.count;
+  document.getElementById("cmpFrames-B").textContent = mB.count;
+  document.getElementById("cmpFrames-D").textContent = mB.count - mA.count;
+
+  document.getElementById("cmpShaft-A").textContent = mA.shaftAngle !== null ? `${mA.shaftAngle.toFixed(1)}°` : "--";
+  document.getElementById("cmpShaft-B").textContent = mB.shaftAngle !== null ? `${mB.shaftAngle.toFixed(1)}°` : "--";
+  document.getElementById("cmpShaft-D").textContent =
+    mA.shaftAngle !== null && mB.shaftAngle !== null ? `${(mB.shaftAngle - mA.shaftAngle >= 0 ? "+" : "")}${(mB.shaftAngle - mA.shaftAngle).toFixed(1)}°` : "--";
+
+  document.getElementById("cmpAttack-A").textContent = mA.attackAngle !== null ? `${mA.attackAngle >= 0 ? "+" : ""}${mA.attackAngle.toFixed(1)}°` : "--";
+  document.getElementById("cmpAttack-B").textContent = mB.attackAngle !== null ? `${mB.attackAngle >= 0 ? "+" : ""}${mB.attackAngle.toFixed(1)}°` : "--";
+  document.getElementById("cmpAttack-D").textContent =
+    mA.attackAngle !== null && mB.attackAngle !== null ? `${(mB.attackAngle - mA.attackAngle >= 0 ? "+" : "")}${(mB.attackAngle - mA.attackAngle).toFixed(1)}°` : "--";
+
+  document.getElementById("cmpRatio-A").textContent = mA.ratio !== null ? `${mA.ratio.toFixed(2)}x` : "--";
+  document.getElementById("cmpRatio-B").textContent = mB.ratio !== null ? `${mB.ratio.toFixed(2)}x` : "--";
+  document.getElementById("cmpRatio-D").textContent =
+    mA.ratio !== null && mB.ratio !== null ? `${(mB.ratio - mA.ratio >= 0 ? "+" : "")}${(mB.ratio - mA.ratio).toFixed(2)}x` : "--";
+}
+
+// Rendering Overlay (Video + Path OR Stick-Figure View)
+function drawCurve(ctx, pts, w, h, color, width, dashed = false) {
+  if (pts.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (dashed) ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x * w, pts[0].y * h);
+  for (let i = 1; i < pts.length; i++) {
+    ctx.lineTo(pts[i].x * w, pts[i].y * h);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function renderSwing(id) {
+  const s = appState.swings[id];
+  const overlay = document.getElementById(`overlay-${id}`);
+  const rect = overlay.getBoundingClientRect();
+  const w = rect.width;
+  const h = rect.height;
+  const ctx = overlay.getContext("2d");
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Stick-Figure / Studio Canvas Mode (Hides underlying video behind clean telemetry backdrop)
+  if (appState.stickMode) {
+    ctx.fillStyle = "#070b12";
+    ctx.fillRect(0, 0, w, h);
+
+    // Reference Grid & Strike Zone Guide
+    ctx.strokeStyle = "#172033";
+    ctx.lineWidth = 1;
+    for (let gx = 40; gx < w; gx += 40) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, h);
+      ctx.stroke();
+    }
+    for (let gy = 40; gy < h; gy += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(w, gy);
+      ctx.stroke();
+    }
+
+    // Horizontal & vertical plane crosshairs
+    ctx.strokeStyle = "#26334d";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.55);
+    ctx.lineTo(w, h * 0.55);
+    ctx.moveTo(w * 0.5, 0);
+    ctx.lineTo(w * 0.5, h);
+    ctx.stroke();
+  }
+
+  // Optional Ghost Overlay of Swing A onto Swing B
+  if (id === "B" && appState.ghostAonB) {
+    const listA = getSortedTraces("A");
+    const hA = listA.map((x) => x.hands).filter(Boolean);
+    const bA = listA.map((x) => x.barrel).filter(Boolean);
+    drawCurve(ctx, hA, w, h, "rgba(56, 189, 248, 0.35)", 2, true);
+    drawCurve(ctx, bA, w, h, "rgba(250, 204, 21, 0.35)", 2, true);
+  }
+
+  const list = getSortedTraces(id);
+  const curKey = getCurrentFrameKey(id);
+
+  // 1. Bat Shaft Ladder across traced frames (creates the stick-figure bat fan!)
+  list.forEach((item) => {
+    if (item.hands && item.barrel) {
+      const isCurrent = item === s.traces[curKey];
+      ctx.strokeStyle = isCurrent
+        ? "#4ade80"
+        : appState.stickMode
+        ? "rgba(74, 222, 128, 0.45)"
+        : "rgba(74, 222, 128, 0.28)";
+      ctx.lineWidth = isCurrent ? 3.5 : 1.75;
+      ctx.beginPath();
+      ctx.moveTo(item.hands.x * w, item.hands.y * h);
+      ctx.lineTo(item.barrel.x * w, item.barrel.y * h);
+      ctx.stroke();
+    }
+  });
+
+  // 2. Hands & Barrel Continuous Paths
+  const handsPts = list.map((item) => item.hands).filter(Boolean);
+  const barrelPts = list.map((item) => item.barrel).filter(Boolean);
+
+  drawCurve(ctx, handsPts, w, h, "#38bdf8", 3);
+  drawCurve(ctx, barrelPts, w, h, "#facc15", 3);
+
+  // 3. Waypoint Nodes along path
+  handsPts.forEach((pt) => {
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(pt.x * w, pt.y * h, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  barrelPts.forEach((pt) => {
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(pt.x * w, pt.y * h, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 4. Active Frame Highlighted Handles (Hands & Barrel)
+  const cur = s.traces[curKey];
+  if (cur) {
+    if (cur.hands) {
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(cur.hands.x * w, cur.hands.y * h, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#090d14";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    if (cur.barrel) {
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(cur.barrel.x * w, cur.barrel.y * h, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#090d14";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+}
+
+function renderAll() {
+  renderSwing("A");
+  renderSwing("B");
+}
+
+function resizeAllCanvases() {
+  ["A", "B"].forEach((id) => {
+    const overlay = document.getElementById(`overlay-${id}`);
+    const rect = overlay.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    overlay.width = Math.round(rect.width * dpr);
+    overlay.height = Math.round(rect.height * dpr);
+    overlay.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+  });
+  renderAll();
+}
+
+window.addEventListener("resize", resizeAllCanvases);
+
+// Boot with Demo Swings A & B ready
+loadDemo("A", true);
+loadDemo("B", true);
+resizeAllCanvases();
+</script>
+</body>
+</html>
